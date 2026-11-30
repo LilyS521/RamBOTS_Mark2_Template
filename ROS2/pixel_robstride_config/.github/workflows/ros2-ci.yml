@@ -1,0 +1,97 @@
+name: Pixel ROS 2 CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-ros2-and-vcan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    container:
+      image: ubuntu:noble
+      options: --cap-add=NET_ADMIN --cap-add=SYS_MODULE --volume /lib/modules:/lib/modules:ro
+
+    steps:
+      - name: Checkout Pixel configuration
+        uses: actions/checkout@v4
+        with:
+          path: ros_ws/src/pixel_robstride_config
+
+      - name: Clone upstream RobStride driver
+        run: |
+          git clone --depth 1 \
+            https://github.com/s2015-turtle/robstride_ros2.git \
+            ros_ws/src/robstride_ros2
+
+      - name: Set up ROS 2 tools
+        uses: ros-tooling/setup-ros@v0.7
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            ros-jazzy-ros-base iproute2 kmod
+
+          if ! sudo modprobe vcan; then
+            sudo apt-get install -y \
+              "linux-modules-extra-$(uname -r)"
+            sudo modprobe vcan
+          fi
+
+          rosdep update
+          rosdep install \
+            --from-paths ros_ws/src \
+            --ignore-src \
+            --rosdistro jazzy \
+            -r -y
+
+      - name: Build ROS 2 packages
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          cd ros_ws
+          colcon build \
+            --cmake-args -DBUILD_TESTING=ON
+
+      - name: Run automated tests
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          cd ros_ws
+          source install/setup.bash
+          colcon test
+          colcon test-result --verbose
+
+      - name: Create virtual CAN interface
+        run: |
+          sudo ip link add dev vcan0 type vcan
+          sudo ip link set dev vcan0 up
+          ip -details link show vcan0
+
+      - name: Test simulated motor communication
+        shell: bash
+        env:
+          ROS_DOMAIN_ID: '86'
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          cd ros_ws
+          source install/setup.bash
+
+          python3 \
+            src/robstride_ros2/robstride_examples/test/integration/test_controller_manager_vcan.py \
+            --fake-motor build/robstride_driver/vcan_fake_motor_peer \
+            --output-dir /tmp/controller_manager_vcan
+
+      - name: Upload virtual CAN test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pixel-vcan-test-logs
+          path: /tmp/controller_manager_vcan/
+          if-no-files-found: ignore

@@ -18,10 +18,13 @@ jobs:
       options: --cap-add=NET_ADMIN --cap-add=SYS_MODULE --volume /lib/modules:/lib/modules:ro
 
     steps:
-      - name: Checkout Pixel configuration
+      - name: Checkout team repository
         uses: actions/checkout@v4
-        with:
-          path: ros_ws/src/pixel_robstride_config
+
+      - name: Stage Pixel ROS 2 package
+        run: |
+          mkdir -p ros_ws/src
+          cp -a ROS2/pixel_robstride_config ros_ws/src/
 
       - name: Clone upstream RobStride driver
         run: |

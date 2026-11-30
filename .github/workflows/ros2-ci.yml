@@ -26,25 +26,25 @@ jobs:
           mkdir -p ros_ws/src
           cp -a ROS2/pixel_robstride_config ros_ws/src/
 
-      - name: Clone upstream RobStride driver
-        run: |
-          git clone --depth 1 \
-            https://github.com/s2015-turtle/robstride_ros2.git \
-            ros_ws/src/robstride_ros2
+      - name: Checkout upstream RobStride driver
+        uses: actions/checkout@v4
+        with:
+          repository: s2015-turtle/robstride_ros2
+          path: ros_ws/src/robstride_ros2
 
       - name: Set up ROS 2 tools
         uses: ros-tooling/setup-ros@v0.7
 
       - name: Install dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
+          apt-get update
+          apt-get install -y \
             ros-jazzy-ros-base iproute2 kmod
 
-          if ! sudo modprobe vcan; then
-            sudo apt-get install -y \
+          if ! modprobe vcan; then
+            apt-get install -y \
               "linux-modules-extra-$(uname -r)"
-            sudo modprobe vcan
+            modprobe vcan
           fi
 
           rosdep update
@@ -73,8 +73,8 @@ jobs:
 
       - name: Create virtual CAN interface
         run: |
-          sudo ip link add dev vcan0 type vcan
-          sudo ip link set dev vcan0 up
+          ip link add dev vcan0 type vcan
+          ip link set dev vcan0 up
           ip -details link show vcan0
 
       - name: Test simulated motor communication

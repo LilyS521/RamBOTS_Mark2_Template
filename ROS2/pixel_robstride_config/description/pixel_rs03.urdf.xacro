@@ -1,7 +1,20 @@
 <?xml version="1.0"?>
-<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="robstride_example">
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="pixel_rs03_bench">
   <xacro:arg name="can_tx_topic" default="to_can_bus"/>
   <xacro:arg name="can_rx_topic" default="from_can_bus"/>
+  <!-- Bench launch supplies these values after the operator has reviewed them. -->
+  <xacro:arg name="can_id" default="1"/>
+  <xacro:arg name="direction" default="1"/>
+  <xacro:arg name="kp" default="30.0"/>
+  <xacro:arg name="kd" default="1.0"/>
+  <xacro:arg name="gear_ratio" default="1.0"/>
+  <xacro:arg name="position_offset" default="0.0"/>
+  <xacro:arg name="position_min" default=""/>
+  <xacro:arg name="position_max" default=""/>
+  <xacro:arg name="velocity_min" default=""/>
+  <xacro:arg name="velocity_max" default=""/>
+  <xacro:arg name="effort_min" default=""/>
+  <xacro:arg name="effort_max" default=""/>
   <xacro:include filename="$(find robstride_ros2_control)/description/robstride_motor_profiles.xacro"/>
 
   <link name="base_link"/>
@@ -34,7 +47,18 @@
       <param name="startup_retries">3</param>
     </hardware>
     <joint name="pixel_rs03_joint">
-      <xacro:robstride_rs03_params can_id="1" direction="1" kp="30.0" kd="1.0"/>
+      <xacro:robstride_rs03_params
+        can_id="$(arg can_id)"
+        direction="$(arg direction)"
+        kp="$(arg kp)" kd="$(arg kd)"
+        gear_ratio="$(arg gear_ratio)"
+        position_offset="$(arg position_offset)"
+        command_position_min="$(arg position_min)"
+        command_position_max="$(arg position_max)"
+        command_velocity_min="$(arg velocity_min)"
+        command_velocity_max="$(arg velocity_max)"
+        command_effort_min="$(arg effort_min)"
+        command_effort_max="$(arg effort_max)"/>
       <xacro:robstride_joint_interfaces/>
     </joint>
   </ros2_control>

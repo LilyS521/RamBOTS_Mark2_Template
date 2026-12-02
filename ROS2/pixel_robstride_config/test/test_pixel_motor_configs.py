@@ -61,7 +61,7 @@ def test_pixel_motor_config(model, joint, controller_file):
     assert hardware_params["set_zero_on_activate"] == "false"
     assert hardware_params["clear_faults_on_activate"] == "false"
 
-    # Verify all three controller modes use the correct joint.
+    # Verify three motion controller modes plus the state broadcaster use this joint.
     controllers = (
         PACKAGE_DIR / "config" / controller_file
     ).read_text()
@@ -71,6 +71,6 @@ def test_pixel_motor_config(model, joint, controller_file):
         controllers,
     )
 
-    assert len(matches) == 3
+    assert len(matches) == 4
 
     print(f"PASS: {model} configuration validated")

@@ -27,3 +27,14 @@ robstride_effort_controller:
     joints:
       - pixel_rs03_joint
     interface_name: effort
+
+joint_state_broadcaster:
+  ros__parameters:
+    joints:
+      - pixel_rs03_joint
+    interfaces:
+      - position
+      - velocity
+      - effort
+      - temperature
+      - fault

@@ -1,7 +1,6 @@
 name: Pixel ROS 2 CI
 
 on:
-  push:
   pull_request:
   workflow_dispatch:
 
@@ -76,6 +75,28 @@ jobs:
           ip link add dev vcan0 type vcan
           ip link set dev vcan0 up
           ip -details link show vcan0
+
+      - name: Verify virtual CAN transport and fake motor
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          cd ros_ws
+          source install/setup.bash
+
+          setsid ros2 launch ros2_socketcan socket_can_bridge.launch.xml             interface:=vcan0             enable_can_fd:=false             enable_frame_loopback:=true             from_can_bus_topic:=/robstride_vcan/from_bus             to_can_bus_topic:=/robstride_vcan/to_bus             > /tmp/socketcan_preflight.log 2>&1 &
+
+          bridge_pid=$!
+          trap 'kill -INT -- "-$bridge_pid" 2>/dev/null || true' EXIT
+
+          timeout 20s build/robstride_driver/test_vcan_transport_integration || {
+            cat /tmp/socketcan_preflight.log
+            exit 1
+          }
+
+          timeout 30s build/robstride_driver/test_vcan_fake_motor_integration || {
+            cat /tmp/socketcan_preflight.log
+            exit 1
+          }
 
       - name: Test simulated motor communication
         shell: bash

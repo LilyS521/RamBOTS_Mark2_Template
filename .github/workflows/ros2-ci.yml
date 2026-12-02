@@ -1,0 +1,121 @@
+name: Pixel ROS 2 CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-ros2-and-vcan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    container:
+      image: ubuntu:noble
+      options: --cap-add=NET_ADMIN --cap-add=SYS_MODULE --volume /lib/modules:/lib/modules:ro
+
+    steps:
+      - name: Checkout team repository
+        uses: actions/checkout@v4
+
+      - name: Stage Pixel ROS 2 package
+        run: |
+          mkdir -p ros_ws/src
+          cp -a ROS2/pixel_robstride_config ros_ws/src/
+
+      - name: Checkout upstream RobStride driver
+        uses: actions/checkout@v4
+        with:
+          repository: s2015-turtle/robstride_ros2
+          path: ros_ws/src/robstride_ros2
+
+      - name: Set up ROS 2 tools
+        uses: ros-tooling/setup-ros@v0.7
+
+      - name: Install dependencies
+        run: |
+          apt-get update
+          apt-get install -y \
+            ros-jazzy-ros-base iproute2 kmod
+
+          if ! modprobe vcan; then
+            apt-get install -y \
+              "linux-modules-extra-$(uname -r)"
+            modprobe vcan
+          fi
+
+          rosdep update
+          rosdep install \
+            --from-paths ros_ws/src \
+            --ignore-src \
+            --rosdistro jazzy \
+            -r -y
+
+      - name: Build ROS 2 packages
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          cd ros_ws
+          colcon build \
+            --cmake-args -DBUILD_TESTING=ON
+
+      - name: Run automated tests
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          cd ros_ws
+          source install/setup.bash
+          colcon test
+          colcon test-result --verbose
+
+      - name: Create virtual CAN interface
+        run: |
+          ip link add dev vcan0 type vcan
+          ip link set dev vcan0 up
+          ip -details link show vcan0
+
+      - name: Verify virtual CAN transport and fake motor
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          cd ros_ws
+          source install/setup.bash
+
+          setsid ros2 launch ros2_socketcan socket_can_bridge.launch.xml             interface:=vcan0             enable_can_fd:=false             enable_frame_loopback:=true             from_can_bus_topic:=/robstride_vcan/from_bus             to_can_bus_topic:=/robstride_vcan/to_bus             > /tmp/socketcan_preflight.log 2>&1 &
+
+          bridge_pid=$!
+          trap 'kill -INT -- "-$bridge_pid" 2>/dev/null || true' EXIT
+
+          timeout 20s build/robstride_driver/test_vcan_transport_integration || {
+            cat /tmp/socketcan_preflight.log
+            exit 1
+          }
+
+          timeout 30s build/robstride_driver/test_vcan_fake_motor_integration || {
+            cat /tmp/socketcan_preflight.log
+            exit 1
+          }
+
+      - name: Test simulated motor communication
+        shell: bash
+        env:
+          ROS_DOMAIN_ID: '1'
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          cd ros_ws
+          source install/setup.bash
+
+          python3 \
+            src/robstride_ros2/robstride_examples/test/integration/test_controller_manager_vcan.py \
+            --fake-motor build/robstride_driver/vcan_fake_motor_peer \
+            --output-dir /tmp/controller_manager_vcan
+
+      - name: Upload virtual CAN test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pixel-vcan-test-logs
+          path: /tmp/controller_manager_vcan/
+          if-no-files-found: ignore

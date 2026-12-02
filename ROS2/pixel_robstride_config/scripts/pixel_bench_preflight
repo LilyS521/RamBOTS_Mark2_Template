@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Non-actuating Pixel motor bench configuration/CAN readiness check."""
+
+import argparse
+from pathlib import Path
+import sys
+
+from ament_index_python.packages import get_package_share_directory
+from pixel_robstride_config.bench import (
+    BenchError, check_can_interface, load_bench_config, render_motor_description,
+)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", required=True, help="Path to reviewed bench YAML")
+    parser.add_argument("--interface", default="can0")
+    parser.add_argument("--offline", action="store_true",
+                        help="Render config only; do not check approval or physical CAN interface")
+    args = parser.parse_args()
+    try:
+        config = load_bench_config(args.config, require_approval=not args.offline)
+        share = Path(get_package_share_directory("pixel_robstride_config"))
+        render_motor_description(share, config)
+        if not args.offline:
+            check_can_interface(args.interface)
+    except BenchError as exc:
+        print(f"PREFLIGHT FAILED: {exc}", file=sys.stderr)
+        return 2
+    print(f"PASS: {config['model']} CAN ID {config['can_id']} config renders with limits")
+    if args.offline:
+        print("OFFLINE ONLY: No hardware approval or CAN interface checked")
+    else:
+        print(f"PASS: {args.interface} is UP, physical SocketCAN at 1 Mbit/s")
+        print("WARNING: This does not verify wiring, motor behavior, gains, or physical safety")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,33 @@
+# COPY this file to ~/pixel_rs03_bench.yaml before modifying it.
+# DELIBERATELY INCOMPLETE: no default physical motion limits are safe for every joint.
+# All units are at the ROS joint, not raw CAN encoder values.
+# Review with Luke/Lily/EE before setting approved_for_hardware: true.
+
+approved_for_hardware: false
+reviewed_by: ""  # Name of reviewer, after actual bench review
+
+model: RS03        # RS03 or RS04
+can_id: 1         # CONFIRM actual motor ID
+# Direction and transmission transforms require physical verification.
+direction: 1
+gear_ratio: 1.0
+position_offset: 0.0
+
+# Do not reuse the unverified gains in the earlier demonstration configurations.
+kp: null           # Confirm for this motor / load
+kd: null           # Confirm for this motor / load
+
+limits:
+  position_min: null   # rad; verify fixture travel and actual position reference
+  position_max: null   # rad
+  velocity_abs: null   # rad/s, maximum magnitude in either direction
+  effort_abs: null     # Nm, maximum magnitude in either direction
+
+checks:
+  motor_secured: false
+  power_supply_checked: false
+  can_wiring_and_termination_checked: false
+  motor_protocol_and_id_checked: false
+  mechanical_limits_reviewed: false
+  emergency_power_cutoff_ready: false
+  supervisor_present: false

@@ -101,7 +101,7 @@ jobs:
       - name: Test simulated motor communication
         shell: bash
         env:
-          ROS_DOMAIN_ID: '86'
+          ROS_DOMAIN_ID: '1'
         run: |
           source /opt/ros/jazzy/setup.bash
           cd ros_ws
